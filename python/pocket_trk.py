@@ -266,7 +266,7 @@ if __name__ == '__main__':
         log_open(log_file)
         log_level(log_lvl)
     
-    N = int(T * fs)
+    N = int(T * fs + 0.5)
     buff = np.zeros(N * (MAX_BUFF + 1), dtype='complex64')
     ix = 0
     nrow = 0

@@ -175,8 +175,8 @@ int search_sig(const char *sig, int prn, const sdr_buff_t *buff, double fs,
     
     // parallel code search and non-coherent integration
     float *P = (float *)sdr_malloc(sizeof(float) * (N + Nz) * len_fds);
-    for (int i = 0; i < buff->N - 2 * N + 1; i += N) {
-        sdr_search_code(code_fft, T, buff, i, N + Nz, fs, fi, fds, len_fds, P);
+    for (int i = 0, j = 0; j <= buff->N - 2 * N; j = (int)(++i * fs * T + 0.5)) {
+        sdr_search_code(code_fft, T, buff, j, N + Nz, fs, fi, fds, len_fds, P);
     }
     // max correlation power and C/N0
     int ix[2] = {0};

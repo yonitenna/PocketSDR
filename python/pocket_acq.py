@@ -94,7 +94,7 @@ def search_sig(sig, prn, data, fs, fi, max_dop, zero_pad):
     
     # generate code FFT
     T = sdr_code.code_cyc(sig)
-    N = int(fs * T)
+    N = int(fs * T + 0.5)
     code_fft = sdr_code.gen_code_fft(code, T, 0.0, fs, N, N if zero_pad else 0)
     
     # doppler search bins
@@ -102,7 +102,7 @@ def search_sig(sig, prn, data, fs, fi, max_dop, zero_pad):
     
     # parallel code search and non-coherent integration
     P = np.zeros((len(fds), N), dtype='float32')
-    for i in range(0, len(data) - len(code_fft) + 1, N):
+    for i in sdr_func.cyc_index(len(data) - len(code_fft), fs, T):
         P += sdr_func.search_code(code_fft, T, data, i, fs, fi, fds)
     
     # max correlation power and C/N0

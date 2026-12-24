@@ -147,8 +147,8 @@ static int search_sig(data_t *data, const char *sig, int sys, int prn,
     // parallel code search
     float *P = (float *)sdr_malloc(sizeof(float) * 2 * N * len_fds);
     
-    for (int i = 0; i < dif->N - 2 * N + 1; i += N) {
-        sdr_search_code(code_fft[sat-1], T, dif, i, 2 * N, fs, fi, fds, len_fds,
+    for (int i = 0, j = 0; j <= dif->N - 2 * N; j = (int)(++i * fs * T + 0.5)) {
+        sdr_search_code(code_fft[sat-1], T, dif, j, 2 * N, fs, fi, fds, len_fds,
             P);
     }
     // max correlation power

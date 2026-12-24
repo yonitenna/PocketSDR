@@ -75,8 +75,8 @@ def read_data(file, fs, IQ, T, toff=0.0, fmt='INT8'):
     fmt = fmt.upper()
     if fmt == 'CS16':
         # int16 I, int16 Q interleaved; Q polarity opposite of INT8X2
-        off = int(fs * toff) * 4
-        cnt = int(fs * T) * 2 if T > 0.0 else -1   # int16 element count
+        off = int(fs * toff + 0.5) * 4
+        cnt = int(fs * T + 0.5) * 2 if T > 0.0 else -1   # int16 element count
         f = open(file, 'rb')
         f.seek(off, os.SEEK_SET)
         raw = np.fromfile(f, dtype=np.int16, count=cnt)
@@ -86,8 +86,8 @@ def read_data(file, fs, IQ, T, toff=0.0, fmt='INT8'):
         return (raw[0::2].astype('float32') +
                 raw[1::2].astype('float32') * 1j).astype('complex64')
 
-    off = int(fs * toff * IQ)
-    cnt = int(fs * T * IQ) if T > 0.0 else -1 # all if T=0.0
+    off = int(fs * toff + 0.5) * IQ
+    cnt = int(fs * T + 0.5) * IQ if T > 0.0 else -1 # all if T=0.0
 
     f = open(file, 'rb')
     f.seek(off, os.SEEK_SET)
@@ -118,13 +118,17 @@ def read_data(file, fs, IQ, T, toff=0.0, fmt='INT8'):
 #               space as float32 2D-ndarray
 #
 def search_code(code_fft, T, buff, ix, fs, fi, fds):
-    N = int(fs * T)
+    N = int(fs * T + 0.5)
     P = np.zeros((len(fds), N), dtype='float32')
     
     for i in range(len(fds)):
         C = corr_fft(buff, ix, len(code_fft), fs, fi + fds[i], 0.0, code_fft)[:N]
         P[i] = np.abs(C) ** 2
     return P
+
+# start sample indices of code cycles from 0 to ix_max --------------------------
+def cyc_index(ix_max, fs, T):
+    return [int(i + 0.5) for i in np.arange(0.0, ix_max + 0.5, fs * T)]
 
 # max correlation power and C/N0 -----------------------------------------------
 def corr_max(P, T):

@@ -72,7 +72,7 @@ def fine_coff(sig, fs, P, coffs, ix):
 def search_sig(data, sig, sys, prn, dif, fs, fi, rrate):
     sat = satno(sys, prn)
     T = sdr_code.code_cyc(sig)
-    N = int(fs * T)
+    N = int(fs * T + 0.5)
     
     # generate code FFT
     if sat not in code_fft:
@@ -88,7 +88,7 @@ def search_sig(data, sig, sys, prn, dif, fs, fi, rrate):
     
     # parallel code search
     P = np.zeros((len(fds), N), dtype='float32')
-    for i in range(0, len(dif) - len(code_fft[sat]) + 1, N):
+    for i in sdr_func.cyc_index(len(dif) - len(code_fft[sat]), fs, T):
         P += sdr_func.search_code(code_fft[sat], T, dif, i, fs, fi, fds)
     
     # max correlation power
