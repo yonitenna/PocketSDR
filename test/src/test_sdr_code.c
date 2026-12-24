@@ -68,6 +68,7 @@ static void test_code_attributes_api(void)
     
     TEST_ASSERT_NEAR(1575.42e6, sdr_sig_freq("L1CA"), 1.0);
     TEST_ASSERT_NEAR(1602.0e6, sdr_sig_freq("G1CA"), 1.0);
+    TEST_ASSERT_NEAR(1248.06e6, sdr_sig_freq("G2OCP"), 1.0);
     TEST_ASSERT_NEAR(0.0, sdr_sig_freq("UNKNOWN"), 1e-15);
 }
 

@@ -2444,7 +2444,7 @@ double sdr_sig_freq(const char *sig)
     } else if (!strcmp(Sig, "G2CA")) {
         return 1246.0e6;
     } else if (!strcmp(Sig, "G2OCP")) {
-        return 1248.0e6;
+        return 1248.06e6;
     } else if (!strcmp(Sig, "G3OCD") || !strcmp(Sig, "G3OCP")) {
         return 1202.025e6;
     } else if (!strcmp(Sig, "ISS" )) {

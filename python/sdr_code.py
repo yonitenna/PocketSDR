@@ -992,7 +992,7 @@ def sig_freq(sig):
     elif sig == 'G2CA':
         return 1246.0e6
     elif sig == 'G2OCP':
-        return 1248.0e6
+        return 1248.06e6
     elif sig in ('G3OCD', 'G3OCP'):
         return 1202.025e6
     elif sig == 'ISS':
