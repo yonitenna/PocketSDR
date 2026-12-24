@@ -952,19 +952,19 @@ static int8_t *gen_LUT8(int fmt, double off, double scale)
 }
 
 // generate raw to sdr_cpx8_t LUT with fs/4 real-to-complex mixing -------------
-static sdr_cpx8_t *gen_LUTC_rtoc(int rfch)
+static sdr_cpx8_t *gen_LUTC_rtoc(int fmt, int rfch, int bits)
 {
-    static const int8_t valI_3b[] = {1, 3, 5, 7, -1, -3, -5, -7};
     sdr_cpx8_t *LUT = (sdr_cpx8_t *)sdr_malloc(sizeof(sdr_cpx8_t) * 256 * 4);
+    sdr_cpx8_t *LUTC = gen_LUTC(fmt, rfch, 1, bits == 2 ? 2 : 3);
 
     for (int i = 0; i < 256; i++) {
-        int val = (i >> (rfch % 2 ? 4 : 0)) & 0xF;
-        int8_t I = valI_3b[((val << 1) & 6) + ((val >> 3) & 1)];
+        int8_t I = SDR_CPX8_I(LUTC[i]);
         LUT[0*256+i] = SDR_CPX8( I,  0); // phase 0
         LUT[1*256+i] = SDR_CPX8( 0, -I); // phase 1
         LUT[2*256+i] = SDR_CPX8(-I,  0); // phase 2
         LUT[3*256+i] = SDR_CPX8( 0,  I); // phase 3
     }
+    sdr_free(LUTC);
     return LUT;
 }
 
@@ -1043,16 +1043,18 @@ static void write_buff(sdr_rcv_t *rcv, const uint8_t *raw, int64_t ix)
         }
         nch_lpf = 4;
     } else if (rcv->fmt == SDR_FMT_RAW16I) { // Spider SDR FE 8CH raw
-        for (int j = 0; j < rcv->N * 2; i++, j += 2) {
-            rcv->buff[0]->data[i] = LUTC[0][raw[j  ]];
-            rcv->buff[1]->data[i] = LUTC[1][raw[j  ]];
-            rcv->buff[2]->data[i] = LUTC[2][raw[j  ]];
-            rcv->buff[3]->data[i] = LUTC[3][raw[j  ]];
-            rcv->buff[4]->data[i] = LUTC[4][raw[j+1]];
-            rcv->buff[5]->data[i] = LUTC[5][raw[j+1]];
-            rcv->buff[6]->data[i] = LUTC[6][raw[j+1]];
-            rcv->buff[7]->data[i] = LUTC[7][raw[j+1]];
+        for (int j = 0, k = 0; j < rcv->N * 2; i++, j += 2, k++) {
+            int ph = (ph0 + k) & 3;
+            WR_CH(0, raw[j  ], ph);
+            WR_CH(1, raw[j  ], ph);
+            WR_CH(2, raw[j  ], ph);
+            WR_CH(3, raw[j  ], ph);
+            WR_CH(4, raw[j+1], ph);
+            WR_CH(5, raw[j+1], ph);
+            WR_CH(6, raw[j+1], ph);
+            WR_CH(7, raw[j+1], ph);
         }
+        nch_lpf = 8;
     } else if (rcv->fmt == SDR_FMT_RAW32) { // Pocket SDR FE 8CH raw
         for (int j = 0, k = 0; j < rcv->N * 4; i++, j += 4, k++) {
             int ph = (ph0 + k) & 3;
@@ -1886,7 +1888,8 @@ int sdr_rcv_start(sdr_rcv_t *rcv, int dev, void *dp, const int *types,
         }
     } else {
         for (int i = 0; i < rcv->nrfch; i++) {
-            rcv->rfch[i].LUT = rtoc_of(rcv, i) ? (void *)gen_LUTC_rtoc(i) :
+            rcv->rfch[i].LUT = rtoc_of(rcv, i) ?
+                (void *)gen_LUTC_rtoc(rcv->fmt, i, bits[i]) :
                 (void *)gen_LUTC(rcv->fmt, i, IQ[i], bits[i]);
         }
     }

@@ -673,6 +673,47 @@ static void test_sdr_rcv_planar_file_api(void)
     cleanup_files();
 }
 
+// test 8CH I-sampling (RAW16I) IF data replay ---------------------------------
+static void test_sdr_rcv_raw16i_file_api(void)
+{
+    static const int sgn[] = {1, -1, -1, 1, -1, 1, 1, -1};
+    const int N = 4000, ncyc = 50;
+    double fo[SDR_MAX_RFCH] = {0};
+    int IQ[SDR_MAX_RFCH] = {1, 1, 1, 1, 1, 1, 1, 1};
+    int bits[SDR_MAX_RFCH] = {2, 2, 2, 2, 2, 2, 2, 2};
+    FILE *fp = fopen(TMP_IFDATA, "wb");
+    
+    TEST_ASSERT_TRUE(fp != NULL);
+    for (int i = 0; i < N * ncyc; i++) { // {3,3,-3,-3,...} (fs/4) * sgn[CH]
+        uint8_t raw[2] = {0};
+        for (int k = 0; k < 8; k++) {
+            int val = (i % 4 < 2) == (sgn[k] > 0) ? 1 : 3; // +3 or -3
+            raw[k/4] |= (uint8_t)(val << (k % 4 * 2));
+        }
+        fwrite(raw, 1, 2, fp);
+    }
+    fclose(fp);
+    
+    sdr_rcv_t *rcv = sdr_rcv_open_file(NULL, NULL, 0, SDR_FMT_RAW16I, 4e6, fo,
+        IQ, bits, SDR_CYC, 1.0, TMP_IFDATA, EMPTY_TYPES, EMPTY_PATHS, "");
+    TEST_ASSERT_TRUE(rcv != NULL);
+    TEST_ASSERT_EQ_INT(8, rcv->nrfch);
+    
+    for (int i = 0; i < 100 && rcv->ix < 1; i++) sdr_sleep_msec(10);
+    TEST_ASSERT_TRUE(rcv->ix >= 1);
+    
+    // the fs/4 tone of each CH is shifted to DC and its image is filtered out
+    for (int k = 0; k < 8; k++) {
+        for (int i = 100; i < 108; i++) {
+            TEST_ASSERT_TRUE(SDR_CPX8_I(rcv->buff[k]->data[i]) * sgn[k] > 0);
+            TEST_ASSERT_TRUE(SDR_CPX8_Q(rcv->buff[k]->data[i]) * sgn[k] < 0);
+        }
+    }
+    sdr_rcv_close(rcv);
+    remove(TMP_IFDATA);
+    cleanup_files();
+}
+
 // main ------------------------------------------------------------------------
 int main(void)
 {
@@ -684,6 +725,7 @@ int main(void)
     TEST_RUN(test_sdr_rcv_start_stop_api);
     TEST_RUN(test_sdr_rcv_open_close_api);
     TEST_RUN(test_sdr_rcv_planar_file_api);
+    TEST_RUN(test_sdr_rcv_raw16i_file_api);
     TEST_RUN(test_sdr_rcv_multi_str_api);
     TEST_RUN(test_sdr_rcv_str_error_api);
     TEST_RUN(test_sdr_rcv_setopt_api);
