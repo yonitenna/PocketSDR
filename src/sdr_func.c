@@ -95,7 +95,7 @@
 #define MAX_FFTW_PLAN 32    // max number of FFTW plans
 #define MAX_LOG_BUFF  (2<<18) // max sizeof log buffer
 #define FFTW_FLAG     FFTW_ESTIMATE // FFTW flag
-#define LPF_N_TAP     9     // number of LPF taps (symmetric, must be odd)
+#define LPF_N_TAP     (2*SDR_LPF_DELAY+1) // number of LPF taps (symmetric, must be odd)
 #define LPF_HIST_SIZE 16    // history circular buffer size (power of 2)
 #define LPF_HIST_MASK (LPF_HIST_SIZE - 1)
 #define LPF_H_SHIFT   13    // Q13 coefficient scale (1.0 = 8192)

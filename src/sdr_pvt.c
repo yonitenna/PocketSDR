@@ -813,6 +813,14 @@ static void init_epoch(sdr_pvt_t *pvt, int64_t ix, sdr_ch_t *ch)
     set_sync(pvt, SDR_SYNC_COARSE, ch->time, ch->sig, ch->prn);
 }
 
+// digital LPF group delay of RF CH (s) ----------------------------------------
+static double lpf_delay(const sdr_rcv_t *rcv, int rf_ch)
+{
+    // array CH is combined from the RF CHs after LPF
+    const sdr_rfch_t *rfch = rcv->rfch + (rf_ch < rcv->nrfch ? rf_ch : 0);
+    return rfch->lpf ? SDR_LPF_DELAY / rcv->fs : 0.0;
+}
+
 // generate pseudorange --------------------------------------------------------
 static double gen_prng(sdr_pvt_t *pvt, const sdr_ch_t *ch)
 {
@@ -833,6 +841,8 @@ static double gen_prng(sdr_pvt_t *pvt, const sdr_ch_t *ch)
     } else {
         return 0.0;
     }
+    tau -= lpf_delay(pvt->rcv, ch->rf_ch);
+    
     // reject invalid pseudorange (the lower bound allows the common epoch
     // offset when a GEO/IGSO satellite seeds init_epoch with the 0.07 s MEO
     // nominal - a receiver clock bias absorbed by the PVT solution)

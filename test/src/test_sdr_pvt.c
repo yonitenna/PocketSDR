@@ -158,6 +158,34 @@ static void test_sdr_pvt_udobs_init_epoch_api(void)
     cleanup_files();
 }
 
+// test pseudorange with digital LPF group delay corrected ---------------------
+static void test_sdr_pvt_udobs_lpf_delay(void)
+{
+    double P[2];
+    
+    for (int i = 0; i < 2; i++) { // LPF off, on
+        sdr_rcv_t rcv;
+        sdr_pvt_t *pvt = new_test_pvt(&rcv);
+        sdr_ch_t ch;
+        sdr_trk_t trk;
+        sdr_nav_t nav;
+        
+        setup_channel(&ch, &trk, &nav);
+        ch.tow = 999930;
+        rcv.nrfch = 1;
+        rcv.fs = 24e6;
+        rcv.rfch[0].lpf = i ? sdr_lpf_new(4e6, rcv.fs) : NULL;
+        pvt->ix = 100000;
+        sdr_pvt_udobs(pvt, pvt->ix, &ch);
+        TEST_ASSERT_EQ_INT(1, pvt->obs->n);
+        P[i] = pvt->obs->data[0].P[0];
+        sdr_lpf_free(rcv.rfch[0].lpf);
+        sdr_pvt_free(pvt);
+    }
+    TEST_ASSERT_NEAR(P[0] - CLIGHT * SDR_LPF_DELAY / 24e6, P[1], 1e-6);
+    cleanup_files();
+}
+
 // test last fix inherited from the nav data file regardless of the CPU time ---
 static void test_sdr_pvt_last_fix_api(void)
 {
@@ -617,6 +645,7 @@ int main(void)
     TEST_RUN(test_sdr_pvt_new_free_api);
     TEST_RUN(test_sdr_pvt_solstr_api);
     TEST_RUN(test_sdr_pvt_udobs_init_epoch_api);
+    TEST_RUN(test_sdr_pvt_udobs_lpf_delay);
     TEST_RUN(test_sdr_pvt_udobs_init_epoch_rep_api);
     TEST_RUN(test_sdr_pvt_last_fix_api);
     TEST_RUN(test_sdr_pvt_udobs_update_api);

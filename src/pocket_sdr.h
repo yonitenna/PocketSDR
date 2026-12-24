@@ -79,6 +79,7 @@ extern "C" {
 #define SDR_CBOC_SCALE 32       // code amplitude scale of CBOC codes
 #define SDR_ALTBOC_SCALE 32     // code amplitude scale of AltBOC sub-carriers
 #define SDR_CYC        1e-3     // IF data processing cycle (s)
+#define SDR_LPF_DELAY  4        // digital LPF group delay (samples)
 #define PI 3.1415926535897932   // pi
 
 #define SDR_DEV_FILE   1        // SDR device: file
