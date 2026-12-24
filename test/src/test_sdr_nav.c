@@ -184,6 +184,55 @@ static void test_sdr_nav_decode_sbas_symbol_sync(void)
     TEST_ASSERT_EQ_INT(0, ch.nav->fsync);
 }
 
+// test sdr_nav_decode() L5I SBAS message type ---------------------------------
+static void test_sdr_nav_decode_l5_sbas_type(void)
+{
+    static const char *preamb = "010111000110100100111010"; // 6 x 4 bits
+    uint8_t bits[773] = {0}, syms[1546], buff[32];
+    sdr_ch_t ch;
+    sdr_trk_t trk;
+    sdr_nav_t nav;
+
+    memset(&ch, 0, sizeof(ch));
+    memset(&trk, 0, sizeof(trk));
+    memset(&nav, 0, sizeof(nav));
+    strcpy(ch.sig, "L5I");
+    strcpy(ch.sat, "S22");
+    ch.prn = 122;
+    ch.trk = &trk;
+    ch.nav = &nav;
+    ch.T = 1e-3;
+    ch.len_sec_code = 2;
+    ch.lock = 10000;
+    trk.sec_sync = 2;
+    nav.fsync = 9000;
+
+    for (int i = 0; i < 773; i++) {
+        if (i % 250 < 4) bits[i] = preamb[i/250*4+i%250] - '0';
+    }
+    // message type 34 (0b100010) after the 4-bit preamble of the 3rd message
+    uint8_t *msg = bits + 500;
+    msg[4] = msg[8] = 1;
+    sdr_pack_bits(msg, 250, 6, buff);
+    uint32_t crc = rtk_crc24q(buff, 29);
+    for (int i = 0; i < 24; i++) msg[226+i] = (crc >> (23 - i)) & 1;
+    
+    // encode 1/2 FEC
+    for (int i = 0, reg = 0; i < 773; i++) {
+        reg = ((reg << 1) | bits[i]) & 0x7F;
+        syms[i*2  ] = sdr_xor_bits(reg & 0x4F) ? 255 : 0;
+        syms[i*2+1] = sdr_xor_bits(reg & 0x6D) ? 255 : 0;
+    }
+    // the last symbol is added by sdr_nav_decode()
+    memcpy(nav.syms + SDR_MAX_NSYM - 1545, syms, 1545);
+    set_flat_history(&ch, syms[1545] ? 1.0 : -1.0, 2);
+
+    sdr_nav_decode(&ch);
+
+    TEST_ASSERT_EQ_INT(1, nav.count[0]);
+    TEST_ASSERT_EQ_INT(34, nav.type);
+}
+
 // test sdr_nav_decode() flat history is rejected (adjacent-phase margin) ------
 static void test_sdr_nav_decode_l1ca_symbol_sync_reject(void)
 {
@@ -320,6 +369,7 @@ int main(void)
     TEST_RUN(test_sdr_nav_decode_l1ca_symbol_sync);
     TEST_RUN(test_sdr_nav_decode_g1ca_symbol_sync);
     TEST_RUN(test_sdr_nav_decode_sbas_symbol_sync);
+    TEST_RUN(test_sdr_nav_decode_l5_sbas_type);
     TEST_RUN(test_sdr_nav_decode_l1ca_symbol_sync_reject);
     TEST_RUN(test_sdr_nav_decode_l1ca_symbol_lost);
     TEST_RUN(test_sdr_nav_decode_pilot_tow_api);

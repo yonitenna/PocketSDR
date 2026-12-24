@@ -320,7 +320,7 @@ def search_SBAS_msgs(ch):
     # search and decode SBAS message
     rev = sync_SBAS_msgs(bits[:258])
     if rev >= 0:
-        decode_SBAS_msgs(ch, bits[:250] ^ rev, rev)
+        decode_SBAS_msgs(ch, bits[:250] ^ rev, rev, 8)
 
 # sync SBAS message ------------------------------------------------------------
 def sync_SBAS_msgs(bits):
@@ -336,17 +336,14 @@ def sync_SBAS_msgs(bits):
     return -1
 
 # decode SBAS message ----------------------------------------------------------
-def decode_SBAS_msgs(ch, bits, rev):
+def decode_SBAS_msgs(ch, bits, rev, len_preamb):
     time = ch.time - 1e-3 * 1088
     
     if test_CRC(bits):
         ch.nav.fsync = ch.lock
         ch.nav.rev = rev
         data = pack_bits(bits) # SBAS message (250 bits)
-        if ch.sig == 'L1CA':
-            ch.nav.seq = sdr_rtk.getbitu(data, 8, 6) # SBAS message type
-        else:
-            ch.nav.seq = sdr_rtk.getbitu(data, 6, 6) # L5 SBAS message type
+        ch.nav.seq = sdr_rtk.getbitu(data, len_preamb, 6) # SBAS message type
         ch.nav.data.append((time, data))
         ch.nav.count[0] += 1
         log(3, '$SBAS,%.3f,%s,%d,%s' % (time, ch.sig, ch.prn, hex_str(data)))
@@ -447,7 +444,7 @@ def search_L5_SBAS_msgs(ch):
     # search and decode SBAS message
     rev = sync_L5_SBAS_msgs(bits[:758])
     if rev >= 0:
-        decode_SBAS_msgs(ch, bits[500:750] ^ rev, rev)
+        decode_SBAS_msgs(ch, bits[500:750] ^ rev, rev, 4)
 
 # sync L5 SBAS message ---------------------------------------------------------
 def sync_L5_SBAS_msgs(bits):

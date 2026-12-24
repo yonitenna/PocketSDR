@@ -525,7 +525,8 @@ static int sync_SBAS_msgs(const uint8_t *bits, int N)
 }
 
 // decode SBAS message ---------------------------------------------------------
-static void decode_SBAS_msgs(sdr_ch_t *ch, const uint8_t *bits, int rev)
+static void decode_SBAS_msgs(sdr_ch_t *ch, const uint8_t *bits, int rev,
+    int len_preamb)
 {
     double toff = !strcmp(ch->sig, "L1CA") || !strcmp(ch->sig, "L1S") ?
        TOFF_L1CA_S : (!strcmp(ch->sig, "L5SI") ? TOFF_L5SI : TOFF_L5I_S);
@@ -549,9 +550,8 @@ static void decode_SBAS_msgs(sdr_ch_t *ch, const uint8_t *bits, int rev)
         ch->nav->rev = rev;
         ch->tow = tow_ms;
         ch->tow_v = 2;
-        int off = !strcmp(ch->sig, "L1CA") || !strcmp(ch->sig, "L1S") ? 8 : 6;
         sdr_pack_bits(buff, 250, 0, ch->nav->data); // SBAS message (250 bits)
-        ch->nav->type = getbitu(ch->nav->data, off, 6); // SBAS message type
+        ch->nav->type = getbitu(ch->nav->data, len_preamb, 6); // message type
         ch->nav->stat = 1;
         ch->nav->count[0]++;
         out_log_nav(time, ch->sat, ch->sig, ch->prn, 0, 250, ch->nav->data);
@@ -577,7 +577,7 @@ static void search_SBAS_msgs(sdr_ch_t *ch)
     // search and decode SBAS message
     int rev = sync_SBAS_msgs(bits, 250);
     if (rev >= 0) {
-        decode_SBAS_msgs(ch, bits, rev);
+        decode_SBAS_msgs(ch, bits, rev, 8);
     }
 }
 
@@ -922,7 +922,7 @@ static void search_L5_SBAS_msgs(sdr_ch_t *ch)
     // search and decode SBAS message
     int rev = sync_L5_SBAS_msgs(bits, 250);
     if (rev >= 0) {
-        decode_SBAS_msgs(ch, bits + 500, rev);
+        decode_SBAS_msgs(ch, bits + 500, rev, 4);
     }
 }
 
