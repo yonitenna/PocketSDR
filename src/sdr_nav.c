@@ -383,6 +383,17 @@ static void update_tow(sdr_ch_t *ch, double tow)
     }
 }
 
+// update tow by GLONASS time of day -------------------------------------------
+static void update_tow_glo(sdr_ch_t *ch, double tod)
+{
+    // keep the day of the channel tow, tod returns to 0 at midnight (UTC+3)
+    if (ch->tow > 0) {
+        tod += floor((ch->tow * 1e-3 - tod) / 86400.0 + 0.5) * 86400.0;
+    }
+    update_tow(ch, tod);
+    ch->tow_v = 2;
+}
+
 // update week and tow ---------------------------------------------------------
 static void update_week_tow(sdr_ch_t *ch, int week, double tow)
 {
@@ -1179,8 +1190,7 @@ static void decode_glo_str(sdr_ch_t *ch, const uint8_t *syms, int rev)
         if (sno == 1) {
             double tod = getbitu(data, 9, 5) * 3600.0 +
                 getbitu(data, 14, 6) * 60.0 + getbitu(data, 20, 1) * 30.0;
-            update_tow(ch, tod + TOFF_G1CA + GPST_UTC);
-            ch->tow_v = 2;
+            update_tow_glo(ch, tod + TOFF_G1CA + GPST_UTC);
         }
         ch->nav->type = sno; // GLO string number
         if (sno >= 1 && sno <= 15) { // GLO string w/o mark and hamming (77 bits)
@@ -1248,8 +1258,8 @@ static void decode_glo_L1OCD_str(sdr_ch_t *ch, const uint8_t *bits, int rev)
         ch->nav->fsync = ch->lock;
         ch->nav->rev = rev;
         sdr_pack_bits(buff, 250, 0, data);
-        update_tow(ch, getbitu(data, 34, 16) * 2.0 + TOFF_G1OCD + GPST_UTC);
-        ch->tow_v = 2;
+        update_tow_glo(ch, getbitu(data, 34, 16) * 2.0 + TOFF_G1OCD +
+            GPST_UTC);
         ch->nav->type = getbitu(data, 12, 6); // L1OCD nav string type
         memcpy(ch->nav->data, data, 32); // L1OCD nav string (250 bits)
         ch->nav->stat = 1;
@@ -1320,8 +1330,8 @@ static void decode_glo_L3OCD_str(sdr_ch_t *ch, const uint8_t *bits, int rev)
         ch->nav->ssync = ch->nav->fsync = ch->lock;
         ch->nav->rev = rev;
         sdr_pack_bits(buff, 300, 0, data);
-        update_tow(ch, getbitu(data, 26, 15) * 3.0 + TOFF_G3OCD + GPST_UTC);
-        ch->tow_v = 2;
+        update_tow_glo(ch, getbitu(data, 26, 15) * 3.0 + TOFF_G3OCD +
+            GPST_UTC);
         ch->nav->type = getbitu(data, 20, 6); // GLO L3OCD nav string type
         memcpy(ch->nav->data, data, 38); // GLO L3OCD nav string (300 bits)
         ch->nav->stat = 1;

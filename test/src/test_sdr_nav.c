@@ -157,6 +157,75 @@ static void test_sdr_nav_decode_g1ca_symbol_sync(void)
     TEST_ASSERT_EQ_INT(0, ch.nav->fsync);
 }
 
+// decode G1CA string 1 with time of day (hh:mm:ss) -----------------------------
+static void decode_g1ca_str1(sdr_ch_t *ch, int hour, int min, int sec)
+{
+    static const char *time_mark = "111110001101110101000010010110";
+    uint8_t bits[85] = {0}, data[11], syms[230];
+    
+    setbitu(data, 0, 8, 0);
+    bits[4] = 1; // string number = 1
+    for (int i = 0; i < 5; i++) bits[9+i] = (hour >> (4 - i)) & 1;
+    for (int i = 0; i < 6; i++) bits[14+i] = (min >> (5 - i)) & 1;
+    bits[20] = sec / 30;
+    for (int k = 0; k < 256; k++) { // search hamming code
+        for (int i = 0; i < 8; i++) bits[77+i] = (k >> i) & 1;
+        sdr_pack_bits(bits, 85, 0, data);
+        if (test_glostr(data)) break;
+    }
+    for (int i = 0; i < 30; i++) {
+        syms[i] = syms[200+i] = time_mark[i] == '1' ? 255 : 0;
+    }
+    for (int i = 0, s = 0; i < 85; i++) { // relative code and meander
+        s ^= bits[i];
+        syms[30+i*2] = s ? 255 : 0;
+        syms[31+i*2] = s ? 0 : 255;
+    }
+    // the last symbol is added by sdr_nav_decode()
+    memcpy(ch->nav->syms + SDR_MAX_NSYM - 229, syms, 229);
+    set_flat_history(ch, syms[229] ? 1.0 : -1.0, 10);
+    ch->nav->ssync = 10;
+    ch->nav->fsync = ch->lock - 2000;
+    ch->nav->rev = 0;
+    sdr_nav_decode(ch);
+}
+
+// test sdr_nav_decode() G1CA keeps tow over GLONASS midnight ------------------
+static void test_sdr_nav_decode_g1ca_midnight(void)
+{
+    sdr_ch_t ch;
+    sdr_trk_t trk;
+    sdr_nav_t nav;
+
+    memset(&ch, 0, sizeof(ch));
+    memset(&trk, 0, sizeof(trk));
+    memset(&nav, 0, sizeof(nav));
+    strcpy(ch.sig, "G1CA");
+    strcpy(ch.sat, "R01");
+    ch.prn = 1;
+    ch.trk = &trk;
+    ch.nav = &nav;
+    ch.T = 1e-3;
+    ch.lock = 100000;
+    ch.tow = -1;
+    
+    decode_g1ca_str1(&ch, 23, 59, 30);
+    TEST_ASSERT_EQ_INT(86390000, ch.tow);
+    TEST_ASSERT_EQ_INT(2, ch.tow_v);
+    
+    ch.lock += 30000; // next frame
+    ch.tow += 30000;
+    decode_g1ca_str1(&ch, 0, 0, 0);
+    TEST_ASSERT_EQ_INT(2, nav.count[0]);
+    TEST_ASSERT_EQ_INT(86420000, ch.tow);
+    TEST_ASSERT_EQ_INT(2, ch.tow_v);
+    
+    ch.lock += 30000;
+    ch.tow += 30000 + 5; // wrong tow is still detected
+    decode_g1ca_str1(&ch, 0, 0, 30);
+    TEST_ASSERT_EQ_INT(-1, ch.tow);
+}
+
 // test sdr_nav_decode() SBAS (N=2) symbol sync --------------------------------
 static void test_sdr_nav_decode_sbas_symbol_sync(void)
 {
@@ -319,6 +388,7 @@ int main(void)
     TEST_RUN(test_crc_helpers);
     TEST_RUN(test_sdr_nav_decode_l1ca_symbol_sync);
     TEST_RUN(test_sdr_nav_decode_g1ca_symbol_sync);
+    TEST_RUN(test_sdr_nav_decode_g1ca_midnight);
     TEST_RUN(test_sdr_nav_decode_sbas_symbol_sync);
     TEST_RUN(test_sdr_nav_decode_l1ca_symbol_sync_reject);
     TEST_RUN(test_sdr_nav_decode_l1ca_symbol_lost);
