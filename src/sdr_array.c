@@ -152,6 +152,7 @@ static int lsq_init(const sdr_array_t *array, const obsd_t *obs, int nobs,
             }
         } else if (mode == SDR_CALIB_RPY) { // freeze bias at current value
             for (int i = 3; i < NX; i++) {
+                for (int j = 0; j < nv; j++) H[i+NX*j] = 0.0;
                 H[i+NX*nv] = 1.0;
                 v[nv++] = 0.0;
             }
@@ -294,7 +295,14 @@ int sdr_array_run(sdr_array_t *array, int run)
 {
     if (array->nrfch < 2) return 0;
     
-    if (run == 1 || run == 2) reset_state(array);
+    if (run == 1 || run == 2) {
+        double x[NX];
+        matcpy(x, array->x, NX, 1);
+        reset_state(array);
+        if (run == 1 && array->calib_mode == SDR_CALIB_RPY) { // hold biases
+            matcpy(array->x + 3, x + 3, NX - 3, 1);
+        }
+    }
     if (run == 0 || run == 1) array->calib_run = run;
     if (run == 2) array->calib_run = 0;
     return 1;

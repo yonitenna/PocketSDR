@@ -1241,7 +1241,7 @@ Antenna-array calibration and beam-forming. Calibration uses a per-epoch EKF ove
 - **Description**: Drive the EKF run flag.
 - **Arguments**:
   - array: array state (must satisfy `array->nrfch >= 2`)
-  - run: 0 stop, 1 start fresh (resets EKF state), 2 clear (resets state and stops)
+  - run: 0 stop, 1 start fresh (resets EKF state, biases are kept in `SDR_CALIB_RPY` mode), 2 clear (resets state and stops)
 - **Return**: 1 on success, 0 on error
 <br><br>
 
@@ -1601,7 +1601,7 @@ Top-level receiver lifecycle and state queries. A receiver wraps a front-end (US
 - **Description**: Drive the calibration EKF run flag. After the update, all active array CH beams are atomically refreshed with the latest state.
 - **Arguments**:
   - rcv: receiver (must have `array != NULL`)
-  - run: 0 stop, 1 start fresh (resets EKF state), 2 clear
+  - run: 0 stop, 1 start fresh (resets EKF state, biases are kept in `SDR_CALIB_RPY` mode), 2 clear
 - **Return**: 1 on success, 0 on error
 - **Notes**:
   - To inject saved calibration values, use `sdr_rcv_array_load()`.

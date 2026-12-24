@@ -141,6 +141,79 @@ static void test_sdr_array_run_mode_set_stat_api(void)
     sdr_array_free(array);
 }
 
+// test sdr_array_calib() attitude-only mode with loaded biases ----------------
+static void test_sdr_array_calib_rpy_bias(void)
+{
+    static const double ant[] = {
+        0.0, 0.0, 0.0, 0.09, 0.0, 0.0, 0.0, 0.09, 0.0, 0.09, 0.09, 0.0
+    };
+    static const int ena[] = {1, 1, 1, 1};
+    static const double bias_in[SDR_MAX_RFCH] = {0.0, 0.06, -0.04, 0.03};
+    const double rpy_0[3] = {0}, yaw = 0.8, c = cos(yaw), s = sin(yaw);
+    double pos[3] = {35.0 * D2R, 139.0 * D2R, 50.0}, rr[3];
+    double rpy[3], bias[SDR_MAX_RFCH], rms, lam = CLIGHT / FREQ1;
+    static eph_t eph[32];
+    static obsd_t obs[32*4];
+    nav_t nav = {0};
+    gtime_t time = gpst2time(2300, 100000.0);
+    int nobs = 0, nep;
+    
+    pos2ecef(pos, rr);
+    memset(eph, 0, sizeof(eph));
+    memset(obs, 0, sizeof(obs));
+    nav.eph = eph;
+    nav.n = nav.nmax = 32;
+    
+    for (int i = 0; i < 32; i++) { // circular GPS-like orbits
+        double rs[6], dts[2], var, e_ecef[3], azel[2], e[3];
+        int svh;
+        eph[i].sat = satno(SYS_GPS, i + 1);
+        eph[i].week = 2300;
+        eph[i].toe = eph[i].toc = eph[i].ttr = time;
+        eph[i].toes = 100000.0;
+        eph[i].A = 26560e3;
+        eph[i].i0 = 55.0 * D2R;
+        eph[i].OMG0 = (i % 6) * 60.0 * D2R;
+        eph[i].M0 = (i / 6 * 65.0 + i % 6 * 15.0) * D2R;
+        TEST_ASSERT_TRUE(satpos(time, time, eph[i].sat, EPHOPT_BRDC, &nav, rs,
+            dts, &var, &svh));
+        if (geodist(rs, rr, e_ecef) <= 0.0 ||
+            satazel(pos, e_ecef, azel) < 15.0 * D2R) continue;
+        ecef2enu(pos, e_ecef, e);
+        for (int j = 0; j < 4; j++) {
+            const double *b = ant + j * 3;
+            double proj = -(e[0] * (c * b[0] - s * b[1]) +
+                e[1] * (s * b[0] + c * b[1]) + e[2] * b[2]);
+            obs[nobs].time = time;
+            obs[nobs].sat = eph[i].sat;
+            obs[nobs].rcv = j + 1;
+            obs[nobs].code[0] = CODE_L1C;
+            obs[nobs++].L[0] = 1000.0 + (proj - bias_in[j]) / lam;
+        }
+    }
+    TEST_ASSERT_TRUE(nobs >= 6 * 4);
+    
+    sdr_array_t *array = sdr_array_new(4, 0);
+    TEST_ASSERT_EQ_INT(1, sdr_array_ant_pos(array, ant, ena));
+    TEST_ASSERT_EQ_INT(1, sdr_array_set(array, rpy_0, bias_in));
+    TEST_ASSERT_EQ_INT(1, sdr_array_set_mode(array, SDR_CALIB_RPY));
+    TEST_ASSERT_EQ_INT(1, sdr_array_run(array, 1));
+    for (int i = 0; i < 5; i++) {
+        sdr_array_calib(array, obs, nobs, &nav, rr);
+    }
+    sdr_array_stat(array, rpy, bias, &rms, &nep);
+    TEST_ASSERT_TRUE(nep > 0);
+    TEST_ASSERT_NEAR(0.0, rpy[0], 1e-3);
+    TEST_ASSERT_NEAR(0.0, rpy[1], 1e-3);
+    TEST_ASSERT_NEAR(yaw, rpy[2], 1e-3);
+    for (int i = 0; i < 4; i++) TEST_ASSERT_NEAR(bias_in[i], bias[i], 1e-9);
+    
+    TEST_ASSERT_EQ_INT(1, sdr_array_run(array, 2)); // clear resets biases too
+    sdr_array_stat(array, rpy, bias, &rms, &nep);
+    TEST_ASSERT_NEAR(0.0, bias[1], 1e-12);
+    sdr_array_free(array);
+}
+
 // test sdr_array_calib() edge cases -------------------------------------------
 static void test_sdr_array_calib_edge_api(void)
 {
@@ -268,6 +341,7 @@ int main(void)
     TEST_RUN(test_sdr_array_new_free_api);
     TEST_RUN(test_sdr_array_ant_pos_api);
     TEST_RUN(test_sdr_array_run_mode_set_stat_api);
+    TEST_RUN(test_sdr_array_calib_rpy_bias);
     TEST_RUN(test_sdr_array_calib_edge_api);
     TEST_RUN(test_sdr_array_save_load_api);
     TEST_RUN(test_sdr_array_geom_api);
