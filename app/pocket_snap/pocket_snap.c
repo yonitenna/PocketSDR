@@ -112,12 +112,11 @@ static void sat_pos(gtime_t time, const data_t *data, int N, const nav_t *nav,
 static double fine_coff(const char *sig, double fs, const float *P, int N,
     double coff, int ix)
 {
-    int len_code;
-    (void)sdr_gen_code(sig, 1, &len_code);
-    double T = sdr_code_cyc(sig) / len_code; // (s/chip)
+    double T = sdr_code_cyc(sig) / sdr_code_len(sig); // (s/chip)
+    if (sdr_sig_boc(sig)) T /= 3.0; // half width of correlation main peak
     double E = sqrt(P[(ix - 1) % N]);
     double L = sqrt(P[(ix + 1) % N]);
-    return coff + (L - E) / (L + E) * (T / 2.0 - 1.0 / fs);
+    return coff + (L - E) / (L + E) * (T - 1.0 / fs);
 }
 
 // search signal ----------------------------------------------------------------

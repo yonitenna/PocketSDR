@@ -63,10 +63,12 @@ def sat_pos(time, data, nav):
 
 # fine code offset -------------------------------------------------------------
 def fine_coff(sig, fs, P, coffs, ix):
-    T = sdr_code.code_cyc(sig) / len(sdr_code.gen_code(sig, 1)) # (s/chip)
+    T = sdr_code.code_cyc(sig) / sdr_code.code_len(sig) # (s/chip)
+    if sig in ('E1C', 'B1CP', 'L1CP'): # BOC
+        T /= 3.0 # half width of correlation main peak
     E = np.sqrt(P[(ix - 1) % len(P)])
     L = np.sqrt(P[(ix + 1) % len(P)])
-    return coffs[ix] + (L - E) / (L + E) * (T / 2.0 - 1.0 / fs)
+    return coffs[ix] + (L - E) / (L + E) * (T - 1.0 / fs)
 
 # search signal ----------------------------------------------------------------
 def search_sig(data, sig, sys, prn, dif, fs, fi, rrate):
